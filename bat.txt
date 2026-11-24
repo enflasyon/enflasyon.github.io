@@ -1,0 +1,3 @@
+@echo off
+echo deneme aktif...
+powershell -NoExit -Command "$w=New-Object -Com WScript.Shell; while(1){ $w.Sendkeys('{SCROLLLOCK}{SCROLLLOCK}'); sleep 60 }"
