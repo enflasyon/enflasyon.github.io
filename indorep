@@ -1,43 +1,101 @@
 <!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>YOM Yapısal Analiz Takip</title>
 <style>
-:root{--ink:#14283a;--bg:#e9edf0;--card:#fff;--line:#c5ced6;--Open:#b83a32;--OnGoing:#d98a0b;--Closed:#2f7d55}
+:root{--ink:#1b2138;--bg:#f5f6fa;--card:#fff;--line:#e3e5ee;--nav:#1a1b33;--acc:#4338ca;--Open:#dc2f2f;--OnGoing:#f08c1a;--Closed:#2e8b57}
+body.dark{--ink:#e8e9f4;--bg:#10111f;--card:#1a1c2e;--line:#30334d}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px "Segoe UI",system-ui,sans-serif}
-header{background:var(--ink);color:#fff;padding:12px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-h1{font:600 20px "Bahnschrift","Segoe UI",sans-serif;margin:0 auto 0 0}h2{font-size:15px;margin:0 0 10px}
-button,input,select,textarea{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:3px;background:#fff;color:var(--ink)}
-button{cursor:pointer}button.on,.primary{background:#1d6fa5;color:#fff;border-color:#1d6fa5}
-main{padding:16px 20px}#filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
-.kpis{display:flex;flex-wrap:wrap;background:var(--card);border:1px solid var(--line)}
-.kpis div{flex:1;min-width:120px;padding:12px 16px;border-right:1px solid var(--line)}.kpis b{display:block;font:600 30px "Bahnschrift","Segoe UI"}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-top:14px}
-section{background:var(--card);border:1px solid var(--line);padding:14px;overflow-x:auto}
-.row{display:grid;grid-template-columns:110px 1fr 120px;gap:8px;align-items:center;margin:7px 0;cursor:pointer}
-.bar{display:flex;height:16px;background:#eef1f3}.bar i{display:block}
-table{border-collapse:collapse;width:100%;background:var(--card)}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
-th{background:var(--ink);color:#fff;cursor:pointer;font-weight:600}tbody tr{cursor:pointer}tbody tr:hover{background:#dbeaf4}
+header{background:var(--nav);color:#fff;padding:10px 18px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+h1{font-size:17px;margin:0 22px 0 0;line-height:1.1}h1 small{display:block;font-size:11px;font-weight:400;opacity:.65}h2{font-size:14px;margin:0 0 12px}
+button,input,select,textarea{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+button{cursor:pointer}.primary{background:var(--acc);color:#fff;border-color:var(--acc)}
+header button{background:none;border-color:transparent;color:#d5d7ee}header button.on{background:var(--acc);color:#fff}.sp{margin-right:auto}
+main{padding:16px 18px}#filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpis div{background:var(--card);border:1px solid var(--c);border-radius:12px;padding:12px 16px;cursor:pointer}.kpis b{display:block;font-size:28px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-top:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto}.wide{grid-column:1/-1}
+.row{display:grid;grid-template-columns:90px 1fr 100px;gap:8px;align-items:center;margin:11px 0;cursor:pointer}
+.bar{display:flex;height:22px}.bar i{display:block}.bar i:last-child{border-radius:0 6px 6px 0}
+.pie{width:170px;height:170px;border-radius:50%;margin:8px auto 16px}.leg{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-size:11px}.cal>div{min-height:48px;border:1px solid var(--line);padding:3px}.cal>.wd{min-height:0;text-align:center}
+.cal a{display:block;border-radius:4px;padding:0 3px;margin-top:2px;color:#fff;background:#4f5fd5;cursor:pointer;overflow:hidden;white-space:nowrap}.cal a.lt{background:var(--Open)}.cal a.ok{background:var(--Closed)}.td{background:#4338ca33}
+.rings{display:flex;justify-content:space-around;flex-wrap:wrap;gap:16px}.ring{text-align:center;cursor:pointer}
+.ring span{width:120px;height:120px;border-radius:50%;display:grid;place-items:center;margin-bottom:6px}.ring b{width:96px;height:96px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:18px}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left}
+th{cursor:pointer;font-size:12px;opacity:.7}tbody tr{cursor:pointer}tbody tr:hover{background:#4338ca18}
 .s{font-weight:600}.late{color:var(--Open);font-weight:700}
-dialog{width:min(760px,96vw);border:1px solid var(--ink);padding:18px}form{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-label{display:flex;flex-direction:column;font-size:12px;gap:3px}.wide{grid-column:1/-1}
+dialog{width:min(760px,96vw);border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--card);color:var(--ink)}form{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+label{display:flex;flex-direction:column;font-size:12px;gap:3px}
 @media(max-width:600px){.grid{grid-template-columns:1fr}form{grid-template-columns:1fr 1fr}}
 </style>
-<header><h1>Yanma Odası Muhafaza, yapısal analiz takip</h1>
+<header><h1>Yapısal Analiz Takip<small>Yanma Odası Muhafaza</small></h1>
 <button data-v="dash" class="on">Dashboard</button><button data-v="list">İş listesi</button>
-<button id="add">Yeni iş</button><button id="imp">Excel’den aktar</button><button id="exp">CSV indir</button>
-<input type="file" id="file" accept=".xlsx" hidden></header>
+<span class="sp"></span><button id="moon" title="Koyu tema">🌙</button><button id="add">Yeni iş</button><button id="imp">Excel’den yapıştır</button><button id="usr" hidden>Kullanıcılar</button><button id="out">Çıkış</button><button id="bak">Yedek al</button><button id="exp">CSV indir</button>
+</header>
 <main><div id="filters"></div><div id="view"></div></main>
 <dialog id="dlg"><h2 id="dt"></h2><form id="form"></form><div id="hist"></div></dialog>
 <script>
 const $=s=>document.querySelector(s),ST=["Open","OnGoing","Closed"],PR=["Critical","High","Medium","Low"];
 const F={period:"Dönem",project:"Proje",team:"Takım",owner:"Sorumlu",status:"Durum",priority:"Öncelik"};
-let T=[],flt={},view="dash",sort=["id",1];
+let T=[],flt={},view="dash",sort=["id",1],month=new Date(new Date().getFullYear(),new Date().getMonth(),1);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const today=new Date().toLocaleDateString("sv");
-const late=t=>t.due&&t.due<today&&t.status!="Closed";
+const late=t=>!!(t.due&&t.due<today&&t.status!="Closed");
 const uniq=k=>[...new Set(T.map(t=>t[k]).filter(Boolean))].sort();
 const sum=a=>a.reduce((n,t)=>n+t.weight,0);
 const shown=()=>T.filter(t=>Object.entries(flt).every(([k,v])=>!v||(k=="q"?(t.id+" "+t.title+" "+t.description).toLocaleLowerCase("tr").includes(v.toLocaleLowerCase("tr")):k=="flag"?(v=="late"?late(t):t.priority=="Critical"&&t.status!="Closed"):t[k]==v)));
-async function api(url,body,raw){const r=await fetch(url,body===undefined?{}:{method:"POST",headers:{"X-YOM":"1"},body:raw?body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+const KEY="yom_takip_v1",PF={Critical:5,High:4,Medium:3,Low:2};
+const SEED=`PDR1|1/20 Combustor Global Sector FEA Model|S|P|C|Samet|C|C|5|100
+PDR2|1/20 Combustor FEA Model for Modal - Casings / OGV|S|P|C|Buse|C|M|3|100
+PDR3|1/20 Combustor FEA Model for Modal - FlameTube|S|P|F|Sabri|C|C|4|100
+PDR4|360deg Full Model for Blade Out (FBO RunDown)|U|P|C|Kadir|C|C|5|100
+PDR5|360deg Full Model for Engine Maneuver Load|U|P|C|Kadir|G|C|3|65
+PDR6|1/20 CC Casing FEA Sector SubModel [Bleed Port etc. Feature]|S|P|C|Buse|O|M|4|0
+PDR7|360 Full Model for Blade Out - Casing EigenvalueBuckling|U|P|C|Samet|C|H|4|100
+PDR8|360 Full Model for Blade Out - FlameTube Buckling|U|P|F|Sabri|C|H|4|100
+PDR10|1/20 CC FlameTube FEA Sector Model with Igniter SubModel - Ferrule [POST PDR]|S|X|F|İrem|O|M|3|0
+PDR11|360 Full Model CDP Shield for Static & Modal|U|P|C|Kadir|G|M|3|75
+PDR12|Fuel Nozzle Holders FEA Model (Static & Dynamic)|S|P|A|Enes|O|M|3|0
+PDR13|Fuel Manifolds FEA Model (Static & Dynamic)|S|P|A|Enes|C|H|4|100
+PDR14|Swirlers and Injectors SubModel|S|P|A|Enes|O|M|3|0
+PostPDR1|Global Sector Time Point Selection & Mission Analysis (Casings & OGV)|S|X|C|Samet|G|C|5|75
+PostPDR2|FT SubModel Time Point Selection & Mission Analysis|S|X|F|İrem|O|C|5|0
+PostPDR3|Envelope Corner Mission Assessment|S|X|C|Samet|G|M|4|55
+PostPDR4|360 Full Model for Blade Out - Casing NonlineerBuckling|U|P|C|Samet|O|H|5|0
+PostPDR5|Outer Casing Stiffener Ring Analysis - Design Iteration|S|G|C|Samet|G|H|3|75
+PostPDR6|Casings Overpressure with Maneuver||X|C|Buse|O|M|3|0
+PostPDR7|OGV Airfoil Pressure Study (5X) [Surge]||X|C|Kadir|O|M|3|0
+PostPDR8|Outer Casing Critical Orientation Study||D|C|Kadir|O|L|3|0
+PostPDR10|FT Outer Aft Submodel Analysis - Iteration||X|F|İrem|O|H|3|0
+PostPDR11|FT Nonlinear Buckling Analysis||X|F|Sabri|O|M|3|0
+PostPDR12|FT Nonlinear Buckling Analysis - with Creep - Post PDR||X|F|Sabri|O|M|4|0
+PostPDR13|FT Life & Crack Prop Studies||X|F|İrem|O|M|3|0
+PostPDR14|Holder Pipe Interface Force Analysis Study||X|A|Enes|O|M|3|0
+PostPDR15|1/20 Combustor Global Sector FEA Model - Thermal Only Assessment|S|X|C|Samet|C|M|3|100
+PostPDR16|360deg Full Model for Blade Out (FBO Run On) - DDR|U|D|C|Kadir|O|M|3|0`;
+let DB=[],VER=0,ME={};
+async function call(url,body){const r=await fetch(url,body===undefined?{}:{method:"POST",headers:{"X-YOM":"1"},body:typeof body=="string"?body:JSON.stringify(body)});const j=await r.json();if(r.status==401){location.reload()}if(!r.ok)throw Error(j.error);return j}
+async function store(){await call("/api/data?ver="+VER,JSON.stringify(DB));VER++}
+function put(t,user){const o=DB.find(x=>x.id==t.id),n={status:"Open",priority:"Medium",project:"TF35000",...o,...t,log:[...(o?.log||[])]};delete n.user;delete n.isNew;
+ n.diff=Math.min(5,Math.max(1,Math.round(+n.diff)||3));n.progress=n.status=="Closed"?100:Math.min(100,Math.max(0,Math.round(parseFloat(n.progress))||0));
+ const ch=Object.keys(n).filter(k=>k!="log"&&k!="weight"&&String(o?.[k]??"")!=String(n[k]??""));if(o&&!ch.length)return;
+ n.log.unshift({at:new Date().toLocaleString("sv").slice(0,16),user:user||"?",msg:o?ch.map(k=>k+": "+String(o[k]??"").slice(0,30)+" → "+String(n[k]).slice(0,30)).join("; "):"Oluşturuldu"});n.log.length=Math.min(n.log.length,30);
+ o?DB[DB.indexOf(o)]=n:DB.push(n)}
+async function pull(){const d=await call("/api/data");VER=d.ver;DB=d.tasks;if(!VER){seed();await store()}}
+function seed(){
+ const M=[{S:"Sector",U:"Full"},{P:"PDR",X:"Post PDR",G:"GGT",D:"DDR"},{C:"Casing",F:"Flame Tube",A:"Atomization"},{O:"Open",G:"OnGoing",C:"Closed"},{C:"Critical",H:"High",M:"Medium",L:"Low"}];
+ DB=[];SEED.split("\n").forEach(l=>{const [i,title,s,p,tm,owner,st,pr,diff,progress]=l.split("|");put({id:"35"+i,title,sector:M[0][s]||"",period:M[1][p],team:M[2][tm],owner,status:M[3][st],priority:M[4][pr],diff,progress},"kurulum")})}
+function paste(text){if(text.trim().startsWith("[")){const b=JSON.parse(text);if(!b.every(t=>t.id&&t.title))throw Error("Geçersiz yedek");DB=b;return b.length}
+ const rows=text.split(/\r?\n/).map(r=>r.split("\t").map(c=>c.trim()));
+ const names={"id":"id","task / component":"title",sector:"sector",period:"period",project:"project",team:"team",owner:"owner",status:"status",priority:"priority",diff:"diff",progress:"progress","due date":"due",due:"due"};
+ const hi=rows.findIndex(r=>r.some(c=>c.toLowerCase()=="id")&&r.some(c=>c.toLowerCase().startsWith("task")));if(hi<0)throw Error("Başlık satırını (ID, Task / Component) da kopyalayın");
+ let n=0;rows.slice(hi+1).forEach(r=>{const t={};rows[hi].forEach((h,i)=>{const k=names[h.toLowerCase()];if(k)t[k]=r[i]||""});if(!t.id||!t.title)return;
+  if(t.due){const m=t.due.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);if(m)t.due=`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`}t.src="excel";put(t,"excel");n++});return n}
+async function api(url,body){if(url=="/api/tasks"){await pull();return DB.map(t=>({...t,weight:t.diff*(PF[t.priority]||3)}))}
+ if(url.startsWith("/api/log/"))return DB.find(t=>t.id==decodeURIComponent(url.slice(9)))?.log||[];
+ await pull();if(url=="/api/delete")DB=DB.filter(t=>t.id!=body.id);
+ else{if(body.isNew&&DB.some(t=>t.id==body.id.trim()))throw Error("Bu ID zaten var");put({...body,id:body.id.trim()},ME.user)}
+ await store();return {}}
 async function load(){T=await api("/api/tasks");filters();render()}
 function filters(){$("#filters").innerHTML=`<input id="q" placeholder="İş ara" value="${esc(flt.q)}">`+Object.entries(F).map(([k,n])=>`<select data-f="${k}"><option value="">${n}: tümü</option>${uniq(k).map(v=>`<option ${flt[k]==v?"selected":""}>${esc(v)}</option>`).join("")}</select>`).join("")+`<button id="clr">Filtreleri temizle</button>`;
  $("#q").oninput=e=>{flt.q=e.target.value;render()};
@@ -47,12 +105,29 @@ function chart(title,key,L,weight){const g=uniq(key).map(v=>[v,L.filter(t=>t[key
  const size=a=>weight?sum(a.filter(t=>t.status!="Closed")):a.length,max=Math.max(1,...g.map(x=>size(x[1])));
  return `<section><h2>${title}</h2>`+g.map(([v,a])=>`<div class="row" data-k="${key}" data-val="${esc(v)}"><span>${esc(v)}</span><span class="bar">${(weight?["Open","OnGoing"]:ST).map(s=>{const p=a.filter(t=>t.status==s);return `<i title="${s}: ${p.length}" style="width:${size(p)/max*100}%;background:var(--${s})"></i>`}).join("")}</span><span>${weight?size(a)+" ağırlık":a.filter(t=>t.status=="Closed").length+"/"+a.length+" kapalı"}</span></div>`).join("")+"</section>"}
 const table=(L,cols)=>`<table><thead><tr>${cols.map(c=>`<th data-s="${c[0]}">${c[1]}</th>`).join("")}</tr></thead><tbody>${L.map(t=>`<tr data-id="${esc(t.id)}" tabindex="0">${cols.map(([k])=>`<td class="${k=="status"?"s":k=="due"&&late(t)?"late":""}" style="${k=="status"?"color:var(--"+esc(t.status)+")":""}">${esc(t[k])}${k=="progress"?"%":""}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-function render(){const L=shown(),n=s=>L.filter(t=>t.status==s).length;
+let who=null;
+const imported=()=>DB.some(t=>t.src||t.log?.some(l=>l.user=="excel"));
+function entry(L){const low=s=>String(s).toLocaleLowerCase("tr");if(who===null)who=uniq("owner").find(o=>low(o)==low(ME.user))||"";
+ const a=L.filter(t=>t.status!="Closed"&&(!who||t.owner==who));
+ return `<section class="wide"><h2>Veri girişi: açık işler (${a.length})</h2><p><select id="who"><option value="">Tüm sorumlular</option>${uniq("owner").map(o=>`<option ${o==who?"selected":""}>${esc(o)}</option>`).join("")}</select></p><div style="max-height:360px;overflow:auto"><table><tbody>${a.map(t=>`<tr><td data-id="${esc(t.id)}"><b>${esc(t.id)}</b><br><small>${esc(t.title)}</small></td><td><select name="status" aria-label="Durum">${ST.map(s=>`<option ${t.status==s?"selected":""}>${s}</option>`).join("")}</select></td><td><input name="progress" type="number" min="0" max="100" value="${esc(t.progress)}" style="width:80px" aria-label="İlerleme %"> %</td><td><input name="due" type="date" value="${esc(t.due)}" aria-label="Termin"></td><td><input name="notes" value="${esc(t.notes)}" placeholder="Not"></td><td><button class="primary" data-save="${esc(t.id)}">Kaydet</button></td></tr>`).join("")}</tbody></table></div></section>`}
+function render(){$("#imp").hidden=!ME.admin;$("#imp").textContent=imported()?"Yedekten yükle":"Excel’den aktar (tek sefer)";const L=shown(),n=s=>L.filter(t=>t.status==s).length;
  const crit=L.filter(t=>t.priority=="Critical"&&t.status!="Closed"),w=sum(L);
  const earned=w?Math.round(L.reduce((a,t)=>a+t.weight*t.progress,0)/w):0;
- if(view=="dash"){$("#view").innerHTML=`<div class="kpis">${[["Toplam iş",L.length],["Open",n("Open")],["OnGoing",n("OnGoing")],["Closed",n("Closed")],["Kapanma",(L.length?Math.round(n("Closed")/L.length*100):0)+"%"],["Ağırlıklı ilerleme",earned+"%"],["Kritik açık",crit.length,"crit"],["Gecikmiş",L.filter(late).length,"late"]].map(([a,b,f])=>`<div ${f?`data-flag="${f}" style="cursor:pointer"`:""}>${a}<b>${b}</b></div>`).join("")}</div>
- <div class="grid">${chart("Sorumlu aktif yükü","owner",L,1)}${chart("Takım durumu","team",L)}${chart("Dönem durumu","period",L)}
- <section><h2>Haftalık gündem: öncelikli açık işler</h2>${table(L.filter(t=>t.status!="Closed").sort((a,b)=>late(b)-late(a)||b.weight-a.weight).slice(0,8),[["id","ID"],["title","İş"],["owner","Sorumlu"],["weight","Ağırlık"]])}</section></div>`}
+ if(view=="dash"){const pct=(a,b)=>b?Math.round(a/b*100):0;
+ const kp=[["Toplam iş",L.length,"#8a90b8"],["Closed",n("Closed"),"#2e8b57","status"],["OnGoing",n("OnGoing"),"#f08c1a","status"],["Open",n("Open"),"#dc2f2f","status"],["Kritik açık",crit.length,"#b45309","flag","crit"],["Gecikmiş",L.filter(late).length,"#c2410c","flag","late"]];
+ const c1=pct(n("Closed"),L.length),c2=c1+pct(n("OnGoing"),L.length);
+ const y=month.getFullYear(),m=month.getMonth(),lead=(month.getDay()+6)%7,days=new Date(y,m+1,0).getDate();
+ let cal=["Pzt","Sal","Çar","Per","Cum","Cmt","Paz"].map(d=>`<div class="wd">${d}</div>`).join("")+"<div></div>".repeat(lead);
+ for(let d=1;d<=days;d++){const iso=new Date(y,m,d).toLocaleDateString("sv"),a=L.filter(t=>t.due==iso);
+  cal+=`<div class="${iso==today?"td":""}">${d}${a.slice(0,2).map(t=>`<a data-id="${esc(t.id)}" class="${t.status=="Closed"?"ok":late(t)?"lt":""}">${esc(t.id)}</a>`).join("")}${a.length>2?"+"+(a.length-2):""}</div>`}
+ const rings=uniq("period").map(p=>{const a=L.filter(t=>t.period==p),c=a.filter(t=>t.status=="Closed").length,q=pct(c,a.length);return a.length?`<div class="ring" data-k="period" data-val="${esc(p)}"><span style="background:conic-gradient(var(--Closed) ${q}%,#3b63d8 0)"><b>${c}/${a.length}</b></span>${esc(p)} (%${q})</div>`:""}).join("");
+ $("#view").innerHTML=`<div class="kpis">${kp.map(([a,b,c,k,v])=>`<div style="--c:${c}" ${k=="flag"?`data-flag="${v}"`:k?`data-k="status" data-val="${a}"`:""}>${a}<b>${b}</b></div>`).join("")}</div>
+ <div class="grid">${entry(L)}<section><h2>Durum dağılımı</h2><div class="pie" style="background:conic-gradient(var(--Closed) ${c1}%,var(--OnGoing) 0 ${c2}%,var(--Open) 0)"></div><div class="leg">${ST.map(s=>`<span><i style="background:var(--${s})"></i>${s}: ${n(s)}</span>`).join("")}</div></section>
+ ${chart("Takım dağılımı","team",L)}
+ <section><h2>Termin takvimi</h2><p><button data-m="-1">‹</button> <button data-m="1">›</button> <b>${month.toLocaleDateString("tr",{month:"long",year:"numeric"})}</b></p><div class="cal">${cal}</div></section>
+ <section class="wide"><h2>Dönem kapanma durumu (ağırlıklı ilerleme %${earned})</h2><div class="rings">${rings}</div></section>
+ ${chart("Sorumlu aktif yükü","owner",L,1)}
+ <section style="grid-column:span 1"><h2>Öncelikli açık işler</h2>${table(L.filter(t=>t.status!="Closed").sort((a,b)=>late(b)-late(a)||b.weight-a.weight).slice(0,6),[["id","ID"],["owner","Sorumlu"],["weight","Ağırlık"]])}</section></div>`}
  else{const [k,d]=sort;L.sort((a,b)=>d*String(a[k]).localeCompare(String(b[k]),"tr",{numeric:true}));
  $("#view").innerHTML=`<section><h2>${L.length} iş</h2>${table(L,[["id","ID"],["title","İş / bileşen"],["sector","Sektör"],["period","Dönem"],["team","Takım"],["owner","Sorumlu"],["status","Durum"],["priority","Öncelik"],["diff","Zorluk"],["weight","Ağırlık"],["progress","İlerleme"],["due","Termin"]])}</section>`}}
 function edit(t){const isNew=!t;t=t||{status:"Open",priority:"Medium",diff:3,progress:0,project:"TF35000"};
@@ -62,20 +137,38 @@ function edit(t){const isNew=!t;t=t||{status:"Open",priority:"Medium",diff:3,pro
  $("#dt").textContent=isNew?"Yeni iş":t.id;
  $("#form").innerHTML=inp("id","ID")+`<label style="grid-column:span 2">İş / bileşen<input name="title" required value="${esc(t.title)}"></label>`+inp("project","Proje")+inp("period","Dönem")+inp("sector","Sektör")+inp("team","Takım")+inp("owner","Sorumlu")+inp("due","Termin","date")+sel("status","Durum",ST)+sel("priority","Öncelik",PR)+sel("diff","Zorluk",[1,2,3,4,5])+inp("progress","İlerleme (%)","number")+inp("analysis","Analiz tipi (statik, modal, burkulma…)")
  +area("description","İş tanımı ve kapsam","Amaç, model sınırları")+area("inputs","Girdiler","CAD revizyonu, termal harita, yükler, malzeme verisi")+area("criteria","Kabul kriterleri","Emniyet payı, ömür, frekans marjı")+area("outputs","Çıktılar","Rapor no, model yolu (Teamcenter)")+area("notes","Notlar ve riskler","")
- +`<label>Güncelleyen<input name="user" value="${esc(window.who)}"></label><div class="wide"><button class="primary">Kaydet</button> <button type="button" id="close">Vazgeç</button> ${isNew?"":'<button type="button" id="del">İşi sil</button>'}</div>`;
+ +`<div class="wide"><button class="primary">Kaydet</button> <button type="button" id="close">Vazgeç</button> ${isNew?"":'<button type="button" id="del">İşi sil</button>'}</div>`;
  $("#hist").innerHTML="";$("#dlg").showModal();$("#close").onclick=()=>$("#dlg").close();
- $("#form").onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));window.who=o.user;try{await api("/api/task",{...o,isNew});$("#dlg").close();load()}catch(x){alert(x.message)}};
+ $("#form").onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));try{await api("/api/task",{...o,isNew});$("#dlg").close();load()}catch(x){alert(x.message)}};
  if(!isNew){$("#del").onclick=async()=>{if(confirm(t.id+" silinsin mi?")){await api("/api/delete",{id:t.id});$("#dlg").close();load()}};
   api("/api/log/"+encodeURIComponent(t.id)).then(h=>$("#hist").innerHTML="<h2>Geçmiş</h2>"+h.map(x=>`<p>${esc(x.at)}, ${esc(x.user)}: ${esc(x.msg)}</p>`).join(""))}}
-$("#view").onclick=e=>{const r=e.target.closest("[data-id]"),h=e.target.closest("[data-s]"),b=e.target.closest("[data-val]"),f=e.target.closest("[data-flag]");
+$("#view").onchange=e=>{if(e.target.id=="who"){who=e.target.value;render()}};
+$("#view").onclick=e=>{const sv=e.target.closest("[data-save]");if(sv){const o={id:sv.dataset.save};sv.closest("tr").querySelectorAll("[name]").forEach(i=>o[i.name]=i.value);api("/api/task",o).then(load).catch(x=>alert(x.message));return}const mv=e.target.closest("[data-m]");if(mv){month=new Date(month.getFullYear(),month.getMonth()+ +mv.dataset.m,1);return render()}const r=e.target.closest("[data-id]"),h=e.target.closest("[data-s]"),b=e.target.closest("[data-val]"),f=e.target.closest("[data-flag]");
  if(r)edit(T.find(t=>t.id==r.dataset.id));else if(h&&view=="list"){sort=[h.dataset.s,sort[0]==h.dataset.s?-sort[1]:1];render()}else if(b){flt[b.dataset.k]=b.dataset.val;go("list")}else if(f){flt.flag=f.dataset.flag;go("list")}};
 $("#view").onkeydown=e=>{if(e.key=="Enter"&&e.target.dataset.id)e.target.click()};
 function go(v){view=v;document.querySelectorAll("[data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v==v));filters();render()}
 document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>go(b.dataset.v));
-$("#add").onclick=()=>edit();$("#imp").onclick=()=>$("#file").click();
-$("#file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await api("/api/import",f,true);alert(r.count+" iş aktarıldı");load()}catch(x){alert("Aktarılamadı: "+x.message)}e.target.value=""};
+$("#add").onclick=()=>edit();
+$("#imp").onclick=()=>{$("#dt").textContent=$("#imp").textContent;$("#hist").innerHTML="";
+ $("#form").innerHTML=`<label class="wide">Master sayfasında başlık satırıyla birlikte hücreleri seçip kopyalayın, buraya yapıştırın (yedek metni de olur)<textarea name="x" rows="12" required></textarea></label><div class="wide"><button class="primary">Aktar</button> <button type="button" id="close">Vazgeç</button></div>`;
+ $("#dlg").showModal();$("#close").onclick=()=>$("#dlg").close();
+ $("#form").onsubmit=async e=>{e.preventDefault();const x0=new FormData(e.target).get("x");try{await pull();if(imported()&&!x0.trim().startsWith("["))throw Error("Excel aktarımı daha önce yapıldı");const n=paste(x0);await store();$("#dlg").close();load();alert(n+" iş aktarıldı")}catch(x){await pull();alert("Aktarılamadı: "+x.message)}}};
+$("#bak").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(DB)],{type:"text/plain"}));a.download="yom_yedek.txt";a.click()};
 $("#exp").onclick=()=>{const k=["id","title","sector","period","project","team","owner","status","priority","diff","weight","progress","due","analysis","description","inputs","criteria","outputs","notes"];
  const q=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+[k,...shown().map(t=>k.map(x=>t[x]))].map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv"}));a.download="yom_isler.csv";a.click()};
-load();
+$("#out").onclick=async()=>{await call("/api/logout",{});location.reload()};
+async function users(body){try{const list=await call("/api/users",body);$("#dt").textContent="Kullanıcılar";
+ $("#form").innerHTML=`<label>Kullanıcı adı<input name="name" required></label><label>Parola (en az 8)<input name="pass" type="password" minlength="8" required autocomplete="new-password"></label><label>Rol<select name="admin"><option value="">Kullanıcı</option><option value="1">Yönetici</option></select></label><div class="wide"><button class="primary">Oluştur / parolayı yenile</button> <button type="button" id="close">Kapat</button></div>`;
+ $("#hist").innerHTML=list.map(n=>`<p>${esc(n)} <button data-n="${esc(n)}">Sil</button></p>`).join("");
+ $("#form").onsubmit=e=>{e.preventDefault();users(Object.fromEntries(new FormData(e.target)))};$("#close").onclick=()=>$("#dlg").close();
+ document.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{if(confirm(b.dataset.n+" silinsin mi?"))users({name:b.dataset.n,delete:true})});
+ if(!$("#dlg").open)$("#dlg").showModal()}catch(x){alert(x.message)}}
+$("#usr").onclick=()=>users();
+async function start(){ME=await call("/api/me");if(ME.user){$("#usr").hidden=!ME.admin;$("#out").textContent="Çıkış ("+ME.user+")";return load()}
+ $("header").hidden=true;$("main").innerHTML=`<section style="max-width:340px;margin:12vh auto"><h2>${ME.setup?"Yönetici hesabını oluşturun":"YOM takip girişi"}</h2><form id="login" style="grid-template-columns:1fr"><label>Kullanıcı adı<input name="name" required autofocus></label><label>Parola<input name="pass" type="password" required ${ME.setup?'minlength="8"':""}></label><button class="primary">${ME.setup?"Hesabı oluştur":"Giriş yap"}</button></form></section>`;
+ $("#login").onsubmit=async e=>{e.preventDefault();try{await call("/api/login",Object.fromEntries(new FormData(e.target)));location.reload()}catch(x){alert(x.message)}}}
+$("#moon").onclick=()=>{const d=document.body.classList.toggle("dark");try{localStorage.setItem("dark",d?1:"")}catch(e){}};
+try{if(localStorage.getItem("dark"))document.body.classList.add("dark")}catch(e){}
+start();
 </script></html>
