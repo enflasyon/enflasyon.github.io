@@ -1,165 +1,129 @@
-"""YOM Yapısal Analiz Takip. Çalıştır: python app.py  ->  http://localhost:8000 (yalnız standart kütüphane)"""
-import io, json, re, sqlite3, zipfile, datetime as dt, webbrowser, posixpath
-import xml.etree.ElementTree as ET
+"""YOM yapısal analiz takip sunucusu.  python app.py  ->  http://localhost:8000  (ek paket gerekmez)"""
+import base64, hashlib, hmac, json, secrets, shutil, threading, time, webbrowser
+from http.cookies import SimpleCookie
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
+from urllib.parse import urlsplit, parse_qs
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parent
+UF, DF, VF = ROOT / "users.json", ROOT / "data.json", ROOT / "ver.txt"
 PORT = 8000
-FIELDS = "id title sector period project team owner status priority diff progress due analysis description inputs criteria outputs notes".split()
-PF = {"Critical": 5, "High": 4, "Medium": 3, "Low": 2}
+LOCK = threading.Lock()
+SESSIONS = {}
+USERS = json.loads(UF.read_text("utf-8-sig")) if UF.exists() else {}
 
-def db():
-    c = sqlite3.connect(ROOT / "yom.db", timeout=10); c.row_factory = sqlite3.Row
-    return c
+def pw_hash(password, salt):
+    raw = hashlib.pbkdf2_hmac("sha256", password.encode(), base64.b64decode(salt), 100000, 32)
+    return base64.b64encode(raw).decode()
 
-def save(c, t, user="?"):
-    old = c.execute("SELECT * FROM tasks WHERE id=?", (t["id"],)).fetchone()
-    new = {f: (old[f] if old else "") for f in FIELDS}
-    new.update({f: str(t[f]).strip() for f in FIELDS if f in t and t[f] is not None})
-    new["status"] = new["status"] or "Open"; new["priority"] = new["priority"] or "Medium"
-    for f, lo, hi, d in (("diff", 1, 5, 3), ("progress", 0, 100, 0)):
-        try: new[f] = str(min(hi, max(lo, round(float(new[f])))))
-        except ValueError: new[f] = str(d)
-    if new["status"] == "Closed": new["progress"] = "100"
-    changed = [f for f in FIELDS if not old or old[f] != new[f]]
-    if not changed: return
-    c.execute(f"INSERT OR REPLACE INTO tasks VALUES({','.join('?'*len(FIELDS))})", [new[f] for f in FIELDS])
-    msg = "Oluşturuldu" if not old else "; ".join(f"{f}: {old[f][:30]} → {new[f][:30]}" for f in changed)
-    c.execute("INSERT INTO log VALUES(?,?,?,?)", (t["id"], dt.datetime.now().isoformat(" ", "minutes"), user, msg))
+def set_user(name, password, admin):
+    if not name or len(password) < 8:
+        raise ValueError("Ad ve en az 8 karakterli parola gerekli")
+    salt = base64.b64encode(secrets.token_bytes(16)).decode()
+    USERS[name] = {"salt": salt, "hash": pw_hash(password, salt), "admin": admin}
 
-# Fotoğrafta görünen satırlar: id|başlık|sector|period|team|owner|status|priority|diff|progress
-SEED = """PDR1|1/20 Combustor Global Sector FEA Model|S|P|C|Samet|C|C|5|100
-PDR2|1/20 Combustor FEA Model for Modal - Casings / OGV|S|P|C|Buse|C|M|3|100
-PDR3|1/20 Combustor FEA Model for Modal - FlameTube|S|P|F|Sabri|C|C|4|100
-PDR4|360deg Full Model for Blade Out (FBO RunDown)|U|P|C|Kadir|C|C|5|100
-PDR5|360deg Full Model for Engine Maneuver Load|U|P|C|Kadir|G|C|3|65
-PDR6|1/20 CC Casing FEA Sector SubModel [Bleed Port etc. Feature]|S|P|C|Buse|O|M|4|0
-PDR7|360 Full Model for Blade Out - Casing EigenvalueBuckling|U|P|C|Samet|C|H|4|100
-PDR8|360 Full Model for Blade Out - FlameTube Buckling|U|P|F|Sabri|C|H|4|100
-PDR10|1/20 CC FlameTube FEA Sector Model with Igniter SubModel - Ferrule [POST PDR]|S|X|F|İrem|O|M|3|0
-PDR11|360 Full Model CDP Shield for Static & Modal|U|P|C|Kadir|G|M|3|75
-PDR12|Fuel Nozzle Holders FEA Model (Static & Dynamic)|S|P|A|Enes|O|M|3|0
-PDR13|Fuel Manifolds FEA Model (Static & Dynamic)|S|P|A|Enes|C|H|4|100
-PDR14|Swirlers and Injectors SubModel|S|P|A|Enes|O|M|3|0
-PostPDR1|Global Sector Time Point Selection & Mission Analysis (Casings & OGV)|S|X|C|Samet|G|C|5|75
-PostPDR2|FT SubModel Time Point Selection & Mission Analysis|S|X|F|İrem|O|C|5|0
-PostPDR3|Envelope Corner Mission Assessment|S|X|C|Samet|G|M|4|55
-PostPDR4|360 Full Model for Blade Out - Casing NonlineerBuckling|U|P|C|Samet|O|H|5|0
-PostPDR5|Outer Casing Stiffener Ring Analysis - Design Iteration|S|G|C|Samet|G|H|3|75
-PostPDR6|Casings Overpressure with Maneuver||X|C|Buse|O|M|3|0
-PostPDR7|OGV Airfoil Pressure Study (5X) [Surge]||X|C|Kadir|O|M|3|0
-PostPDR8|Outer Casing Critical Orientation Study||D|C|Kadir|O|L|3|0
-PostPDR10|FT Outer Aft Submodel Analysis - Iteration||X|F|İrem|O|H|3|0
-PostPDR11|FT Nonlinear Buckling Analysis||X|F|Sabri|O|M|3|0
-PostPDR12|FT Nonlinear Buckling Analysis - with Creep - Post PDR||X|F|Sabri|O|M|4|0
-PostPDR13|FT Life & Crack Prop Studies||X|F|İrem|O|M|3|0
-PostPDR14|Holder Pipe Interface Force Analysis Study||X|A|Enes|O|M|3|0
-PostPDR15|1/20 Combustor Global Sector FEA Model - Thermal Only Assessment|S|X|C|Samet|C|M|3|100
-PostPDR16|360deg Full Model for Blade Out (FBO Run On) - DDR|U|D|C|Kadir|O|M|3|0"""
+def save_users():
+    UF.write_text(json.dumps(USERS, ensure_ascii=False), "utf-8")
 
-def init():
-    c = db()
-    with c:
-        c.execute(f"CREATE TABLE IF NOT EXISTS tasks({','.join(f+(' TEXT PRIMARY KEY' if f=='id' else ' TEXT') for f in FIELDS)})")
-        c.execute("CREATE TABLE IF NOT EXISTS log(task TEXT, at TEXT, user TEXT, msg TEXT)")
-        if not c.execute("SELECT 1 FROM tasks").fetchone():
-            M = [{"S":"Sector","U":"Full"}, {"P":"PDR","X":"Post PDR","G":"GGT","D":"DDR"}, {"C":"Casing","F":"Flame Tube","A":"Atomization"},
-                 {"O":"Open","G":"OnGoing","C":"Closed"}, {"C":"Critical","H":"High","M":"Medium","L":"Low"}]
-            for line in SEED.split("\n"):
-                i, title, s, p, tm, ow, st, pr, d, g = line.split("|")
-                save(c, dict(id="35"+i, title=title, sector=M[0].get(s,""), period=M[1][p], project="TF35000", team=M[2][tm],
-                             owner=ow, status=M[3][st], priority=M[4][pr], diff=d, progress=g), "kurulum")
-    c.close()
+def drop(name, keep=None):
+    for token in [t for t, n in SESSIONS.items() if n == name and t != keep]:
+        del SESSIONS[token]
 
-def read_xlsx(data):
-    z = zipfile.ZipFile(io.BytesIO(data))
-    tag = lambda e: e.tag.split("}")[-1]
-    xml = lambda n: ET.fromstring(z.read(n))
-    text = lambda e: "".join(x.text or "" for x in e.iter() if tag(x) == "t")
-    ss = [text(s) for s in xml("xl/sharedStrings.xml")] if "xl/sharedStrings.xml" in z.namelist() else []
-    rels = {r.get("Id"): r.get("Target") for r in xml("xl/_rels/workbook.xml.rels")}
-    sh = next((e for e in xml("xl/workbook.xml").iter() if tag(e) == "sheet" and e.get("name") == "Master"), None)
-    if sh is None: raise ValueError("'Master' sayfası bulunamadı")
-    target = rels[next(v for k, v in sh.attrib.items() if k.endswith("}id"))]
-    path = target.lstrip("/") if target.startswith("/") else posixpath.join("xl", target)
-    names = {"id":"id","task / component":"title","sector":"sector","period":"period","project":"project","team":"team",
-             "owner":"owner","status":"status","priority":"priority","diff":"diff","progress":"progress","due date":"due","due":"due"}
-    head, out = None, []
-    for row in (e for e in xml(path).iter() if tag(e) == "row"):
-        cells = {}
-        for c in row:
-            v = next((x.text for x in c if tag(x) == "v"), None)
-            if c.get("t") == "s" and v is not None: v = ss[int(v)]
-            elif c.get("t") == "inlineStr": v = text(c)
-            if v not in (None, ""): cells[re.sub(r"\d", "", c.get("r"))] = v.strip()
-        if head is None:
-            found = {col: names[v.lower()] for col, v in cells.items() if v.lower() in names}
-            if {"id", "title"} <= set(found.values()): head = found
-            continue
-        t = {f: cells.get(col, "") for col, f in head.items()}
-        if not t["id"] or not t["title"]: continue
-        try:
-            if 0 < float(t.get("progress") or 0) <= 1: t["progress"] = float(t["progress"]) * 100
-        except ValueError: pass
-        if t.get("due", "").replace(".", "").isdigit():
-            t["due"] = str(dt.date(1899, 12, 30) + dt.timedelta(days=int(float(t["due"]))))
-        out.append(t)
-    if head is None: raise ValueError("'ID' ve 'Task / Component' başlıkları bulunamadı")
-    return out
-
-class H(BaseHTTPRequestHandler):
-    def send(self, body, code=200, kind="application/json"):
-        if kind == "application/json": body = json.dumps(body, ensure_ascii=False).encode()
-        self.send_response(code); self.send_header("Content-Type", kind + "; charset=utf-8")
-        self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
-
-    def local(self):
-        return self.headers.get("Host", "").split(":")[0] in ("localhost", "127.0.0.1")
+class Handler(BaseHTTPRequestHandler):
+    def send(self, body, code=200, kind="application/json", cookie=None):
+        if not isinstance(body, bytes):
+            body = json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        if cookie:
+            self.send_header("Set-Cookie", f"yom={cookie}; HttpOnly; SameSite=Strict; Path=/")
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_GET(self):
-        if not self.local(): return self.send({"error": "yasak"}, 403)
-        if self.path == "/": return self.send((ROOT / "index.html").read_bytes(), kind="text/html")
-        c = db()
-        if self.path == "/api/tasks":
-            rows = [dict(r) for r in c.execute("SELECT * FROM tasks")]
-            for r in rows: r["weight"] = int(r["diff"]) * PF.get(r["priority"], 3)
-            self.send(rows)
-        elif self.path.startswith("/api/log/"):
-            from urllib.parse import unquote
-            self.send([dict(r) for r in c.execute("SELECT at,user,msg FROM log WHERE task=? ORDER BY rowid DESC LIMIT 30", (unquote(self.path[9:]),))])
-        else: self.send({"error": "yok"}, 404)
-        c.close()
+        self.handle_request(False)
 
     def do_POST(self):
-        if not self.local() or self.headers.get("X-YOM") != "1": return self.send({"error": "yasak"}, 403)
-        data = self.rfile.read(int(self.headers.get("Content-Length", 0)))
-        c = db()
-        try:
-            with c:
-                if self.path == "/api/import":
-                    rows = read_xlsx(data)
-                    for t in rows: save(c, t, "excel")
-                    self.send({"count": len(rows)})
-                elif self.path == "/api/task":
-                    t = json.loads(data)
-                    if not t.get("id", "").strip() or not t.get("title", "").strip(): raise ValueError("ID ve başlık zorunlu")
-                    t["id"] = t["id"].strip()
-                    if t.pop("isNew", False) and c.execute("SELECT 1 FROM tasks WHERE id=?", (t["id"],)).fetchone():
-                        raise ValueError("Bu ID zaten var")
-                    save(c, t, t.pop("user", "") or "?"); self.send({"ok": 1})
-                elif self.path == "/api/delete":
-                    i = json.loads(data)["id"]
-                    c.execute("DELETE FROM tasks WHERE id=?", (i,)); self.send({"ok": 1})
-                else: self.send({"error": "yok"}, 404)
-        except Exception as e: self.send({"error": str(e)}, 400)
-        finally: c.close()
+        self.handle_request(True)
 
-    def log_message(self, *a): pass
+    def handle_request(self, post):
+        try:
+            if self.headers.get("Host", "").split(":")[0] not in ("localhost", "127.0.0.1"):
+                return self.send({"error": "yasak"}, 403)
+            if post and self.headers.get("X-YOM") != "1":
+                return self.send({"error": "yasak"}, 403)
+            body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8")
+            with LOCK:
+                self.route(post, body)
+        except Exception as error:
+            self.send({"error": str(error)}, 400)
+
+    def route(self, post, body):
+        url = urlsplit(self.path)
+        morsel = SimpleCookie(self.headers.get("Cookie", "")).get("yom")
+        token = morsel.value if morsel else None
+        me = SESSIONS.get(token)
+        admin = bool(me and USERS.get(me, {}).get("admin"))
+
+        if url.path == "/":
+            return self.send((ROOT / "index.html").read_bytes(), kind="text/html")
+        if url.path == "/api/me":
+            return self.send({"user": me, "admin": admin, "setup": not USERS})
+        if url.path == "/api/login" and post:
+            data = json.loads(body)
+            name, password = data.get("name", "").strip(), data.get("pass", "")
+            if not USERS:
+                set_user(name, password, True)
+                save_users()
+            elif name not in USERS or not hmac.compare_digest(pw_hash(password, USERS[name]["salt"]), USERS[name]["hash"]):
+                time.sleep(1)
+                return self.send({"error": "Kullanıcı adı veya parola hatalı"}, 400)
+            token = secrets.token_urlsafe(32)
+            SESSIONS[token] = name
+            return self.send({}, cookie=token)
+        if not me:
+            return self.send({"error": "Oturum yok"}, 401)
+        if url.path == "/api/logout" and post:
+            SESSIONS.pop(token, None)
+            return self.send({})
+        if url.path == "/api/users":
+            if not admin:
+                return self.send({"error": "Yetki yok"}, 403)
+            if post:
+                data = json.loads(body)
+                name = data.get("name", "").strip()
+                if data.get("delete"):
+                    if name == me:
+                        raise ValueError("Kendinizi silemezsiniz")
+                    USERS.pop(name, None)
+                    drop(name)
+                else:
+                    set_user(name, data.get("pass", ""), bool(data.get("admin")) or name == me)
+                    drop(name, token)
+                save_users()
+            return self.send(sorted(USERS))
+        if url.path == "/api/data":
+            version = int(VF.read_text()) if VF.exists() else 0
+            if not post:
+                tasks = DF.read_text("utf-8-sig") if DF.exists() else "[]"
+                return self.send(f'{{"ver":{version},"tasks":{tasks}}}'.encode())
+            if parse_qs(url.query).get("ver") != [str(version)]:
+                return self.send({"error": "Veri başka biri tarafından değiştirildi, tekrar deneyin"}, 409)
+            json.loads(body)
+            if DF.exists():
+                shutil.copy(DF, ROOT / "data.json.bak")
+            DF.write_text(body, "utf-8")
+            VF.write_text(str(version + 1))
+            return self.send({})
+        self.send({"error": "yok"}, 404)
+
+    def log_message(self, *args):
+        pass
 
 if __name__ == "__main__":
-    init()
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), H)
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     print(f"Açık: http://localhost:{PORT}  (durdurmak için Ctrl+C)")
     webbrowser.open(f"http://localhost:{PORT}")
     server.serve_forever()
