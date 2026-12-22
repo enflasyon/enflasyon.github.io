@@ -1,0 +1,81 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YOM Yapısal Analiz Takip</title>
+<style>
+:root{--ink:#14283a;--bg:#e9edf0;--card:#fff;--line:#c5ced6;--Open:#b83a32;--OnGoing:#d98a0b;--Closed:#2f7d55}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px "Segoe UI",system-ui,sans-serif}
+header{background:var(--ink);color:#fff;padding:12px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font:600 20px "Bahnschrift","Segoe UI",sans-serif;margin:0 auto 0 0}h2{font-size:15px;margin:0 0 10px}
+button,input,select,textarea{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:3px;background:#fff;color:var(--ink)}
+button{cursor:pointer}button.on,.primary{background:#1d6fa5;color:#fff;border-color:#1d6fa5}
+main{padding:16px 20px}#filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.kpis{display:flex;flex-wrap:wrap;background:var(--card);border:1px solid var(--line)}
+.kpis div{flex:1;min-width:120px;padding:12px 16px;border-right:1px solid var(--line)}.kpis b{display:block;font:600 30px "Bahnschrift","Segoe UI"}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-top:14px}
+section{background:var(--card);border:1px solid var(--line);padding:14px;overflow-x:auto}
+.row{display:grid;grid-template-columns:110px 1fr 120px;gap:8px;align-items:center;margin:7px 0;cursor:pointer}
+.bar{display:flex;height:16px;background:#eef1f3}.bar i{display:block}
+table{border-collapse:collapse;width:100%;background:var(--card)}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+th{background:var(--ink);color:#fff;cursor:pointer;font-weight:600}tbody tr{cursor:pointer}tbody tr:hover{background:#dbeaf4}
+.s{font-weight:600}.late{color:var(--Open);font-weight:700}
+dialog{width:min(760px,96vw);border:1px solid var(--ink);padding:18px}form{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+label{display:flex;flex-direction:column;font-size:12px;gap:3px}.wide{grid-column:1/-1}
+@media(max-width:600px){.grid{grid-template-columns:1fr}form{grid-template-columns:1fr 1fr}}
+</style>
+<header><h1>Yanma Odası Muhafaza, yapısal analiz takip</h1>
+<button data-v="dash" class="on">Dashboard</button><button data-v="list">İş listesi</button>
+<button id="add">Yeni iş</button><button id="imp">Excel’den aktar</button><button id="exp">CSV indir</button>
+<input type="file" id="file" accept=".xlsx" hidden></header>
+<main><div id="filters"></div><div id="view"></div></main>
+<dialog id="dlg"><h2 id="dt"></h2><form id="form"></form><div id="hist"></div></dialog>
+<script>
+const $=s=>document.querySelector(s),ST=["Open","OnGoing","Closed"],PR=["Critical","High","Medium","Low"];
+const F={period:"Dönem",project:"Proje",team:"Takım",owner:"Sorumlu",status:"Durum",priority:"Öncelik"};
+let T=[],flt={},view="dash",sort=["id",1];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const today=new Date().toLocaleDateString("sv");
+const late=t=>t.due&&t.due<today&&t.status!="Closed";
+const uniq=k=>[...new Set(T.map(t=>t[k]).filter(Boolean))].sort();
+const sum=a=>a.reduce((n,t)=>n+t.weight,0);
+const shown=()=>T.filter(t=>Object.entries(flt).every(([k,v])=>!v||(k=="q"?(t.id+" "+t.title+" "+t.description).toLocaleLowerCase("tr").includes(v.toLocaleLowerCase("tr")):k=="flag"?(v=="late"?late(t):t.priority=="Critical"&&t.status!="Closed"):t[k]==v)));
+async function api(url,body,raw){const r=await fetch(url,body===undefined?{}:{method:"POST",headers:{"X-YOM":"1"},body:raw?body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+async function load(){T=await api("/api/tasks");filters();render()}
+function filters(){$("#filters").innerHTML=`<input id="q" placeholder="İş ara" value="${esc(flt.q)}">`+Object.entries(F).map(([k,n])=>`<select data-f="${k}"><option value="">${n}: tümü</option>${uniq(k).map(v=>`<option ${flt[k]==v?"selected":""}>${esc(v)}</option>`).join("")}</select>`).join("")+`<button id="clr">Filtreleri temizle</button>`;
+ $("#q").oninput=e=>{flt.q=e.target.value;render()};
+ document.querySelectorAll("[data-f]").forEach(s=>s.onchange=()=>{flt[s.dataset.f]=s.value;render()});
+ $("#clr").onclick=()=>{flt={};filters();render()}}
+function chart(title,key,L,weight){const g=uniq(key).map(v=>[v,L.filter(t=>t[key]==v)]).filter(x=>x[1].length);
+ const size=a=>weight?sum(a.filter(t=>t.status!="Closed")):a.length,max=Math.max(1,...g.map(x=>size(x[1])));
+ return `<section><h2>${title}</h2>`+g.map(([v,a])=>`<div class="row" data-k="${key}" data-val="${esc(v)}"><span>${esc(v)}</span><span class="bar">${(weight?["Open","OnGoing"]:ST).map(s=>{const p=a.filter(t=>t.status==s);return `<i title="${s}: ${p.length}" style="width:${size(p)/max*100}%;background:var(--${s})"></i>`}).join("")}</span><span>${weight?size(a)+" ağırlık":a.filter(t=>t.status=="Closed").length+"/"+a.length+" kapalı"}</span></div>`).join("")+"</section>"}
+const table=(L,cols)=>`<table><thead><tr>${cols.map(c=>`<th data-s="${c[0]}">${c[1]}</th>`).join("")}</tr></thead><tbody>${L.map(t=>`<tr data-id="${esc(t.id)}" tabindex="0">${cols.map(([k])=>`<td class="${k=="status"?"s":k=="due"&&late(t)?"late":""}" style="${k=="status"?"color:var(--"+esc(t.status)+")":""}">${esc(t[k])}${k=="progress"?"%":""}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+function render(){const L=shown(),n=s=>L.filter(t=>t.status==s).length;
+ const crit=L.filter(t=>t.priority=="Critical"&&t.status!="Closed"),w=sum(L);
+ const earned=w?Math.round(L.reduce((a,t)=>a+t.weight*t.progress,0)/w):0;
+ if(view=="dash"){$("#view").innerHTML=`<div class="kpis">${[["Toplam iş",L.length],["Open",n("Open")],["OnGoing",n("OnGoing")],["Closed",n("Closed")],["Kapanma",(L.length?Math.round(n("Closed")/L.length*100):0)+"%"],["Ağırlıklı ilerleme",earned+"%"],["Kritik açık",crit.length,"crit"],["Gecikmiş",L.filter(late).length,"late"]].map(([a,b,f])=>`<div ${f?`data-flag="${f}" style="cursor:pointer"`:""}>${a}<b>${b}</b></div>`).join("")}</div>
+ <div class="grid">${chart("Sorumlu aktif yükü","owner",L,1)}${chart("Takım durumu","team",L)}${chart("Dönem durumu","period",L)}
+ <section><h2>Haftalık gündem: öncelikli açık işler</h2>${table(L.filter(t=>t.status!="Closed").sort((a,b)=>late(b)-late(a)||b.weight-a.weight).slice(0,8),[["id","ID"],["title","İş"],["owner","Sorumlu"],["weight","Ağırlık"]])}</section></div>`}
+ else{const [k,d]=sort;L.sort((a,b)=>d*String(a[k]).localeCompare(String(b[k]),"tr",{numeric:true}));
+ $("#view").innerHTML=`<section><h2>${L.length} iş</h2>${table(L,[["id","ID"],["title","İş / bileşen"],["sector","Sektör"],["period","Dönem"],["team","Takım"],["owner","Sorumlu"],["status","Durum"],["priority","Öncelik"],["diff","Zorluk"],["weight","Ağırlık"],["progress","İlerleme"],["due","Termin"]])}</section>`}}
+function edit(t){const isNew=!t;t=t||{status:"Open",priority:"Medium",diff:3,progress:0,project:"TF35000"};
+ const inp=(k,n,type="text")=>`<label>${n}<input name="${k}" type="${type}" value="${esc(t[k])}" ${k=="id"&&!isNew?"readonly":""} ${k=="id"||k=="title"?"required":""} list="l_${k}"><datalist id="l_${k}">${uniq(k).map(v=>`<option value="${esc(v)}">`).join("")}</datalist></label>`;
+ const sel=(k,n,o)=>`<label>${n}<select name="${k}">${o.map(v=>`<option ${t[k]==v?"selected":""}>${v}</option>`).join("")}</select></label>`;
+ const area=(k,n,h)=>`<label class="wide">${n}<textarea name="${k}" rows="2" placeholder="${h}">${esc(t[k])}</textarea></label>`;
+ $("#dt").textContent=isNew?"Yeni iş":t.id;
+ $("#form").innerHTML=inp("id","ID")+`<label style="grid-column:span 2">İş / bileşen<input name="title" required value="${esc(t.title)}"></label>`+inp("project","Proje")+inp("period","Dönem")+inp("sector","Sektör")+inp("team","Takım")+inp("owner","Sorumlu")+inp("due","Termin","date")+sel("status","Durum",ST)+sel("priority","Öncelik",PR)+sel("diff","Zorluk",[1,2,3,4,5])+inp("progress","İlerleme (%)","number")+inp("analysis","Analiz tipi (statik, modal, burkulma…)")
+ +area("description","İş tanımı ve kapsam","Amaç, model sınırları")+area("inputs","Girdiler","CAD revizyonu, termal harita, yükler, malzeme verisi")+area("criteria","Kabul kriterleri","Emniyet payı, ömür, frekans marjı")+area("outputs","Çıktılar","Rapor no, model yolu (Teamcenter)")+area("notes","Notlar ve riskler","")
+ +`<label>Güncelleyen<input name="user" value="${esc(window.who)}"></label><div class="wide"><button class="primary">Kaydet</button> <button type="button" id="close">Vazgeç</button> ${isNew?"":'<button type="button" id="del">İşi sil</button>'}</div>`;
+ $("#hist").innerHTML="";$("#dlg").showModal();$("#close").onclick=()=>$("#dlg").close();
+ $("#form").onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));window.who=o.user;try{await api("/api/task",{...o,isNew});$("#dlg").close();load()}catch(x){alert(x.message)}};
+ if(!isNew){$("#del").onclick=async()=>{if(confirm(t.id+" silinsin mi?")){await api("/api/delete",{id:t.id});$("#dlg").close();load()}};
+  api("/api/log/"+encodeURIComponent(t.id)).then(h=>$("#hist").innerHTML="<h2>Geçmiş</h2>"+h.map(x=>`<p>${esc(x.at)}, ${esc(x.user)}: ${esc(x.msg)}</p>`).join(""))}}
+$("#view").onclick=e=>{const r=e.target.closest("[data-id]"),h=e.target.closest("[data-s]"),b=e.target.closest("[data-val]"),f=e.target.closest("[data-flag]");
+ if(r)edit(T.find(t=>t.id==r.dataset.id));else if(h&&view=="list"){sort=[h.dataset.s,sort[0]==h.dataset.s?-sort[1]:1];render()}else if(b){flt[b.dataset.k]=b.dataset.val;go("list")}else if(f){flt.flag=f.dataset.flag;go("list")}};
+$("#view").onkeydown=e=>{if(e.key=="Enter"&&e.target.dataset.id)e.target.click()};
+function go(v){view=v;document.querySelectorAll("[data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v==v));filters();render()}
+document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>go(b.dataset.v));
+$("#add").onclick=()=>edit();$("#imp").onclick=()=>$("#file").click();
+$("#file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await api("/api/import",f,true);alert(r.count+" iş aktarıldı");load()}catch(x){alert("Aktarılamadı: "+x.message)}e.target.value=""};
+$("#exp").onclick=()=>{const k=["id","title","sector","period","project","team","owner","status","priority","diff","weight","progress","due","analysis","description","inputs","criteria","outputs","notes"];
+ const q=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+[k,...shown().map(t=>k.map(x=>t[x]))].map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv"}));a.download="yom_isler.csv";a.click()};
+load();
+</script></html>
